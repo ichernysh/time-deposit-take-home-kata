@@ -7,6 +7,7 @@ import org.ikigaidigital.adapter.out.persistence.entity.TimeDepositEntity;
 import org.ikigaidigital.adapter.out.persistence.repository.TimeDepositRepository;
 import org.ikigaidigital.adapter.out.persistence.repository.WithdrawalRepository;
 import org.ikigaidigital.application.TimeDepositService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
@@ -38,8 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class TimeDepositApiIntegrationTest {
     private static final LocalDate AS_OF_DATE = LocalDate.of(2024, 2, 15);
-    private static final LocalDate SAME_PERIOD_RETRY_DATE = LocalDate.of(2024, 2, 29);
-    private static final LocalDate NEXT_INTEREST_PERIOD_DATE = LocalDate.of(2024, 3, 15);
+    private static final LocalDate SECOND_CALL_DATE = LocalDate.of(2024, 2, 29);
     private static final LocalDate BATCH_TEST_AS_OF_DATE = LocalDate.of(2020, 1, 1);
     private static final LocalDate ELIGIBLE_OPENED_DATE = BATCH_TEST_AS_OF_DATE.minusDays(
             TimeDepositCalculator.MINIMUM_ELIGIBLE_AGE_DAYS + 1);
@@ -79,6 +79,11 @@ class TimeDepositApiIntegrationTest {
 
     @Autowired
     private EntityManager entityManager;
+
+    @BeforeEach
+    void resetToSeedData() {
+        databaseSeeder.run(new DefaultApplicationArguments());
+    }
 
     @Test
     void localSeederFillsDatabaseToConfiguredTargetAcrossBatches() {
@@ -133,27 +138,22 @@ class TimeDepositApiIntegrationTest {
     }
 
     @Test
-    void updateBalances_appliesInterestOnlyOncePerCalendarMonth() throws Exception {
-        databaseSeeder.run(new DefaultApplicationArguments());
-
+    void updateBalances_addsOneMonthOfInterestOnEveryCall() throws Exception {
         mockMvc.perform(post("/api/time-deposits/update-balances")
                         .param("asOfDate", AS_OF_DATE.toString()))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(post("/api/time-deposits/update-balances")
-                        .param("asOfDate", SAME_PERIOD_RETRY_DATE.toString()))
-                .andExpect(status().isNoContent());
 
-        TimeDepositEntity afterSameMonthRetry = timeDepositRepository.findById(1).orElseThrow();
-        assertThat(afterSameMonthRetry.getBalance()).isEqualByComparingTo(FIRST_MONTH_UPDATED_BALANCE);
-        assertThat(afterSameMonthRetry.getLastInterestAppliedDate()).isEqualTo(AS_OF_DATE);
+        TimeDepositEntity afterFirstCall = timeDepositRepository.findById(1).orElseThrow();
+        assertThat(afterFirstCall.getBalance()).isEqualByComparingTo(FIRST_MONTH_UPDATED_BALANCE);
+        assertThat(afterFirstCall.getLastInterestAppliedDate()).isEqualTo(AS_OF_DATE);
 
         mockMvc.perform(post("/api/time-deposits/update-balances")
-                        .param("asOfDate", NEXT_INTEREST_PERIOD_DATE.toString()))
+                        .param("asOfDate", SECOND_CALL_DATE.toString()))
                 .andExpect(status().isNoContent());
 
-        TimeDepositEntity afterNextMonth = timeDepositRepository.findById(1).orElseThrow();
-        assertThat(afterNextMonth.getBalance()).isEqualByComparingTo(SECOND_MONTH_UPDATED_BALANCE);
-        assertThat(afterNextMonth.getLastInterestAppliedDate()).isEqualTo(NEXT_INTEREST_PERIOD_DATE);
+        TimeDepositEntity afterSecondCall = timeDepositRepository.findById(1).orElseThrow();
+        assertThat(afterSecondCall.getBalance()).isEqualByComparingTo(SECOND_MONTH_UPDATED_BALANCE);
+        assertThat(afterSecondCall.getLastInterestAppliedDate()).isEqualTo(SECOND_CALL_DATE);
     }
 
     @Test
@@ -167,7 +167,7 @@ class TimeDepositApiIntegrationTest {
     }
 
     @Test
-    void updateBalances_processesEligibleDepositsAcrossBatchesAndSkipsThirtyDayDeposits() {
+    void updateBalances_processesAllDepositsAcrossBatchesAndLeavesThirtyDayDepositsUnchanged() {
         var eligibleIds = IntStream.range(FIRST_BATCH_TEST_DEPOSIT_ID,
                         FIRST_BATCH_TEST_DEPOSIT_ID + BATCH_TEST_DEPOSIT_COUNT)
                 .boxed()
@@ -266,13 +266,6 @@ class TimeDepositApiIntegrationTest {
         mockMvc.perform(get("/api/time-deposits").param("limit", "0"))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/time-deposits").param("limit", "501"))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void updateBalances_rejectsFutureAsOfDate() throws Exception {
-        mockMvc.perform(post("/api/time-deposits/update-balances")
-                        .param("asOfDate", LocalDate.now().plusDays(1).toString()))
                 .andExpect(status().isBadRequest());
     }
 

@@ -2,7 +2,6 @@ package org.ikigaidigital.adapter.out.persistence.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Index;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -10,9 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "timeDeposits", indexes = {
-        @Index(name = "idx_time_deposits_opened_date_id", columnList = "openedDate, id")
-})
+@Table(name = "timeDeposits")
 public class TimeDepositEntity {
     @Id
     private Integer id;

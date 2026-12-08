@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 
@@ -47,11 +46,7 @@ public class TimeDepositController {
     public ResponseEntity<Void> updateBalances(
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOfDate) {
-        LocalDate today = LocalDate.now();
-        LocalDate effectiveDate = asOfDate == null ? today : asOfDate;
-        if (effectiveDate.isAfter(today)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "asOfDate must not be in the future");
-        }
+        LocalDate effectiveDate = asOfDate == null ? LocalDate.now() : asOfDate;
         updateBalances.updateAllBalances(effectiveDate);
         return ResponseEntity.noContent().build();
     }

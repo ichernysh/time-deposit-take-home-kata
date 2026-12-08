@@ -13,12 +13,9 @@ import org.ikigaidigital.application.port.in.TimeDepositView;
 import org.ikigaidigital.application.port.in.WithdrawalView;
 import org.ikigaidigital.application.port.out.BalanceUpdateInProgressException;
 import org.ikigaidigital.application.port.out.BalanceUpdatePort;
-import org.ikigaidigital.application.port.out.DepositCursor;
-import org.ikigaidigital.application.port.out.InterestCandidateQuery;
 import org.ikigaidigital.application.port.out.LoadTimeDepositsPort;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
@@ -76,14 +73,9 @@ public class TimeDepositPersistenceAdapter implements LoadTimeDepositsPort, Bala
     }
 
     @Override
-    public List<TimeDeposit> loadInterestCandidates(InterestCandidateQuery query, DepositCursor after, int limit) {
-        Pageable page = PageRequest.of(FIRST_PAGE, limit);
-        List<TimeDepositEntity> deposits = after == null
-                ? timeDepositRepository.findFirstEligibleBalanceUpdatePage(
-                        query.openedBefore(), query.lastAppliedBefore(), page)
-                : timeDepositRepository.findNextEligibleBalanceUpdatePage(
-                        query.openedBefore(), query.lastAppliedBefore(), after.openedDate(), after.id(), page);
-        return deposits.stream()
+    public List<TimeDeposit> loadBatchAfter(int afterId, int limit) {
+        return timeDepositRepository.findByIdGreaterThanOrderByIdAsc(afterId, PageRequest.of(FIRST_PAGE, limit))
+                .stream()
                 .map(TimeDepositPersistenceAdapter::toDomain)
                 .toList();
     }

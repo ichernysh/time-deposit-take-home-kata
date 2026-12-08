@@ -7,8 +7,6 @@ import org.ikigaidigital.application.port.in.TimeDepositPage;
 import org.ikigaidigital.application.port.in.TimeDepositView;
 import org.ikigaidigital.application.port.in.UpdateBalancesUseCase;
 import org.ikigaidigital.application.port.out.BalanceUpdatePort;
-import org.ikigaidigital.application.port.out.DepositCursor;
-import org.ikigaidigital.application.port.out.InterestCandidateQuery;
 import org.ikigaidigital.application.port.out.LoadTimeDepositsPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,13 +15,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @Service
 public class TimeDepositService implements RetrieveTimeDepositsUseCase, UpdateBalancesUseCase {
     private static final Logger LOGGER = LoggerFactory.getLogger(TimeDepositService.class);
+    private static final int BEFORE_FIRST_ID = Integer.MIN_VALUE;
 
     private final LoadTimeDepositsPort loadTimeDepositsPort;
     private final BalanceUpdatePort balanceUpdatePort;
@@ -62,23 +60,20 @@ public class TimeDepositService implements RetrieveTimeDepositsUseCase, UpdateBa
         long processedDepositCount = 0;
         try {
             balanceUpdatePort.lockBalanceUpdates();
-            InterestCandidateQuery query = new InterestCandidateQuery(
-                    asOfDate.minusDays(TimeDepositCalculator.MINIMUM_ELIGIBLE_AGE_DAYS),
-                    YearMonth.from(asOfDate).atDay(1));
-            DepositCursor cursor = null;
+            int afterId = BEFORE_FIRST_ID;
             List<TimeDeposit> batch;
-            while (!(batch = balanceUpdatePort.loadInterestCandidates(query, cursor, batchSize)).isEmpty()) {
+            while (!(batch = balanceUpdatePort.loadBatchAfter(afterId, batchSize)).isEmpty()) {
                 calculator.updateBalance(batch, asOfDate);
                 balanceUpdatePort.saveBalances(batch);
-                cursor = DepositCursor.after(batch.get(batch.size() - 1));
+                afterId = batch.get(batch.size() - 1).getId();
                 processedDepositCount += batch.size();
             }
         } catch (RuntimeException exception) {
-            LOGGER.warn("Deposit balance update failed for asOfDate={} after processing {} eligible deposits in {} ms.",
+            LOGGER.warn("Deposit balance update failed for asOfDate={} after processing {} deposits in {} ms.",
                     asOfDate, processedDepositCount, elapsedMillisSince(startedAtNanos));
             throw exception;
         }
-        LOGGER.info("Deposit balance update processed {} eligible deposits for asOfDate={} in {} ms.",
+        LOGGER.info("Deposit balance update processed {} deposits for asOfDate={} in {} ms.",
                 processedDepositCount, asOfDate, elapsedMillisSince(startedAtNanos));
     }
 

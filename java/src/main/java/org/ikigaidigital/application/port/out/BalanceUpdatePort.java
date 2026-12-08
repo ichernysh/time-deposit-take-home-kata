@@ -12,11 +12,7 @@ public interface BalanceUpdatePort {
      */
     void lockBalanceUpdates();
 
-    /**
-     * Returns the next page of deposits matching {@code query}, ordered by opened date and id,
-     * starting after {@code after}, or from the beginning when {@code after} is null.
-     */
-    List<TimeDeposit> loadInterestCandidates(InterestCandidateQuery query, DepositCursor after, int limit);
+    List<TimeDeposit> loadBatchAfter(int afterId, int limit);
 
     void saveBalances(List<TimeDeposit> deposits);
 }
