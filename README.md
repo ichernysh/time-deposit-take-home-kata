@@ -49,15 +49,12 @@ All rates are **annual**. The plan rules are:
 | anything else | — | never |
 
 - **Age** is the number of whole days between a deposit's `openedDate` and the as-of date.
-- Each eligible monthly update adds one month of interest to the balance:
-  `balance × annualRate / 12`. The service allows one application per deposit per calendar month,
-  based on the request's as-of date.
+- Each call adds one month of interest to the balance: `balance × annualRate / 12`.
 - The interest is **rounded to 2 decimal places with half-up rounding** — in the Java reference
   `new BigDecimal(interest).setScale(2, RoundingMode.HALF_UP)` — and then added to the balance.
 - No plan earns anything while **age ≤ 30 days**.
 - When a run calculates interest greater than zero for a deposit, the calculator **records the
-  as-of date in `lastInterestAppliedDate`**. The service uses this date to skip the deposit if it
-  has already received interest in the same calendar month.
+  as-of date in `lastInterestAppliedDate`**. It never reads that field back.
 - **Unknown `planType` values earn nothing.**
 
 The test files shipped with the starters are placeholders: they construct a deposit and assert
@@ -146,32 +143,57 @@ Assumptions belong only in `ASSUMPTIONS.md`.
 
 ## Java implementation
 
-The Java service uses Spring Boot, a file-backed H2 database, and Swagger UI. From the repository
-root, run:
+### Run
 
 ```sh
 cd java
 mvn spring-boot:run
 ```
 
-Open [Swagger UI](http://localhost:8080/swagger-ui.html) to try the two API endpoints. Deposit
-retrieval uses an ID cursor and returns at most 500 deposits per request:
+The app starts on port 8080 with a local file-backed H2 database under `java/data/`. Each local
+start resets that database and seeds it with sample deposits; see `ASSUMPTIONS.md`.
 
-```text
-GET http://localhost:8080/api/time-deposits?afterId=0&limit=100
-POST http://localhost:8080/api/time-deposits/update-balances?asOfDate=2024-02-15
+To use PostgreSQL instead, set `SPRING_PROFILES_ACTIVE=shared`, `DATABASE_URL`,
+`SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`.
+
+### Trigger the endpoints with Swagger
+
+1. Open [Swagger UI](http://localhost:8080/swagger-ui.html). The OpenAPI contract is served at
+   [`/v3/api-docs`](http://localhost:8080/v3/api-docs).
+2. **Retrieve deposits:** expand `GET /api/time-deposits`, click **Try it out**, optionally set
+   `afterId` and `limit`, then **Execute**. Pass the returned `nextAfterId` as `afterId` to get the
+   next page; `null` means the last page.
+3. **Update balances:** expand `POST /api/time-deposits/update-balances`, click **Try it out**,
+   optionally set `asOfDate` (ISO date, defaults to today), then **Execute**. A successful update
+   returns `204 No Content`.
+
+The same calls with curl:
+
+```sh
+curl "http://localhost:8080/api/time-deposits?afterId=0&limit=100"
+curl -X POST "http://localhost:8080/api/time-deposits/update-balances?asOfDate=2024-02-15"
 ```
 
-Omit `asOfDate` to use today's date; a future date is rejected with 400, and so is a `limit` outside 1–500. If another update holds the lock past `app.update.lock-timeout-ms`, the request returns 409. Follow the returned `nextAfterId` to retrieve the next page;
-a null value means there are no more deposits. The local database is stored under `java/data/`.
-Balance updates use Spring Data JPA keyset queries to read eligible deposits in configurable
-20,000-row pages. Changed entities are persisted through Hibernate JDBC batching, configured at
-100 statements per batch; the application does not use handwritten native SQL for balance updates.
-A database lock is held for the transaction to prevent concurrent requests from applying interest
-at the same time.
-At every local startup, the local-profile seeder clears existing withdrawals and deposits, then
-fills the database to 1,000,000 deposits in 1,000-row batches. This resets local balances and data.
-For a shared database, set `SPRING_PROFILES_ACTIVE=shared` as well as
-`DATABASE_URL` and the standard `SPRING_DATASOURCE_USERNAME` /
-`SPRING_DATASOURCE_PASSWORD` environment variables; this disables the local seeder. Run the
-tests with `mvn clean test` from the `java/` directory.
+### Tests
+
+```sh
+cd java
+mvn test
+```
+
+`TimeDepositCalculatorTest` asserts literal balances for the original calculator rules.
+`TimeDepositApiIntegrationTest` runs the API against in-memory H2.
+`TimeDepositPostgresIntegrationTest` runs against PostgreSQL in Testcontainers and needs a running
+Docker daemon; it is skipped when Docker is unavailable.
+
+### Structure
+
+Hexagonal layout under `java/src/main/java/org/ikigaidigital`:
+
+| Package | Role |
+|---------|------|
+| root (`TimeDeposit`, `TimeDepositCalculator`) and `interest` | Domain: the original calculator, with one `InterestPolicy` per plan. Add a plan by adding a policy. |
+| `application` | Use cases (`port.in`), outbound ports (`port.out`) and `TimeDepositService`. |
+| `adapter.in.web` | REST controller and response DTOs. |
+| `adapter.out.persistence` | JPA entities, repositories, the persistence adapter and the local seeder. |
+| `config` | Spring wiring for the framework-free domain. |
