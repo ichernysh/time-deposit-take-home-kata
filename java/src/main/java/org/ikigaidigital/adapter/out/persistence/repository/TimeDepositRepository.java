@@ -1,6 +1,6 @@
-package org.ikigaidigital.persistence.repository;
+package org.ikigaidigital.adapter.out.persistence.repository;
 
-import org.ikigaidigital.persistence.entity.TimeDepositEntity;
+import org.ikigaidigital.adapter.out.persistence.entity.TimeDepositEntity;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -44,8 +44,6 @@ public interface TimeDepositRepository extends JpaRepository<TimeDepositEntity, 
             @Param("afterOpenedDate") LocalDate afterOpenedDate,
             @Param("afterId") Integer afterId,
             Pageable pageable);
-
-    Optional<TimeDepositEntity> findFirstByOrderByIdDesc();
 
     Optional<TimeDepositEntity> findFirstByOrderByIdAsc();
 }

@@ -2,11 +2,11 @@ package org.ikigaidigital;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
-import org.ikigaidigital.persistence.DatabaseSeeder;
-import org.ikigaidigital.persistence.entity.TimeDepositEntity;
-import org.ikigaidigital.persistence.repository.TimeDepositRepository;
-import org.ikigaidigital.persistence.repository.WithdrawalRepository;
-import org.ikigaidigital.service.TimeDepositService;
+import org.ikigaidigital.adapter.out.persistence.DatabaseSeeder;
+import org.ikigaidigital.adapter.out.persistence.entity.TimeDepositEntity;
+import org.ikigaidigital.adapter.out.persistence.repository.TimeDepositRepository;
+import org.ikigaidigital.adapter.out.persistence.repository.WithdrawalRepository;
+import org.ikigaidigital.application.TimeDepositService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;

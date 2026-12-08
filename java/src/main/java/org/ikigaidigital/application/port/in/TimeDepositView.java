@@ -1,14 +1,14 @@
-package org.ikigaidigital.api.dto;
+package org.ikigaidigital.application.port.in;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-public record TimeDepositResponse(
-        Integer id,
+public record TimeDepositView(
+        int id,
         String planType,
         BigDecimal balance,
         LocalDate openedDate,
         LocalDate lastInterestAppliedDate,
-        List<WithdrawalResponse> withdrawals) {
+        List<WithdrawalView> withdrawals) {
 }

@@ -1,9 +1,9 @@
-package org.ikigaidigital.persistence;
+package org.ikigaidigital.adapter.out.persistence;
 
-import org.ikigaidigital.persistence.entity.TimeDepositEntity;
-import org.ikigaidigital.persistence.entity.WithdrawalEntity;
-import org.ikigaidigital.persistence.repository.TimeDepositRepository;
-import org.ikigaidigital.persistence.repository.WithdrawalRepository;
+import org.ikigaidigital.adapter.out.persistence.entity.TimeDepositEntity;
+import org.ikigaidigital.adapter.out.persistence.entity.WithdrawalEntity;
+import org.ikigaidigital.adapter.out.persistence.repository.TimeDepositRepository;
+import org.ikigaidigital.adapter.out.persistence.repository.WithdrawalRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,7 +37,7 @@ public class DatabaseSeeder implements ApplicationRunner {
     private static final LocalDate SAMPLE_OPENED_DATE = LocalDate.of(2024, 1, 1);
     private static final int SEED_BATCH_SIZE = 1_000;
     private static final long OPENED_DATE_RANGE_DAYS = 3_650;
-    private static final BigDecimal SEEDED_BALANCE = new BigDecimal("1000.00");
+    private static final BigDecimal GENERATED_BALANCE = new BigDecimal("1000.00");
     private static final String BASIC_PLAN = "basic";
     private static final String STUDENT_PLAN = "student";
     private static final String PREMIUM_PLAN = "premium";
@@ -75,9 +75,9 @@ public class DatabaseSeeder implements ApplicationRunner {
             return;
         }
         clearLocalDatabase();
-        seedDeposits();
-        seedRemainingDeposits();
-        seedWithdrawals();
+        seedSampleDeposits();
+        seedGeneratedDeposits();
+        seedSampleWithdrawals();
     }
 
     private void clearLocalDatabase() {
@@ -86,39 +86,24 @@ public class DatabaseSeeder implements ApplicationRunner {
         timeDepositRepository.deleteAllInBatch();
     }
 
-    private void seedDeposits() {
-        if (!timeDepositRepository.existsById(FIRST_DEPOSIT_ID)) {
-            timeDepositRepository.saveAll(List.of(
-                    new TimeDepositEntity(FIRST_DEPOSIT_ID, BASIC_PLAN,
-                            new BigDecimal("1000.00"), SAMPLE_OPENED_DATE, null),
-                    new TimeDepositEntity(SECOND_DEPOSIT_ID, STUDENT_PLAN,
-                            new BigDecimal("2000.00"), SAMPLE_OPENED_DATE, null),
-                    new TimeDepositEntity(THIRD_DEPOSIT_ID, PREMIUM_PLAN,
-                            new BigDecimal("3000.00"), SAMPLE_OPENED_DATE, null)
-            ));
-        }
+    private void seedSampleDeposits() {
+        timeDepositRepository.saveAll(List.of(
+                new TimeDepositEntity(FIRST_DEPOSIT_ID, BASIC_PLAN,
+                        new BigDecimal("1000.00"), SAMPLE_OPENED_DATE, null),
+                new TimeDepositEntity(SECOND_DEPOSIT_ID, STUDENT_PLAN,
+                        new BigDecimal("2000.00"), SAMPLE_OPENED_DATE, null),
+                new TimeDepositEntity(THIRD_DEPOSIT_ID, PREMIUM_PLAN,
+                        new BigDecimal("3000.00"), SAMPLE_OPENED_DATE, null)
+        ));
     }
 
-    private void seedRemainingDeposits() {
-        long currentCount = timeDepositRepository.count();
-        long remainingCount = targetDepositCount - currentCount;
-        if (remainingCount <= 0) {
-            return;
-        }
-
-        long nextId = timeDepositRepository.findFirstByOrderByIdDesc()
-                .map(deposit -> (long) deposit.getId() + 1)
-                .orElse((long) FIRST_DEPOSIT_ID);
-        long lastId = nextId + remainingCount - 1;
-        if (lastId > Integer.MAX_VALUE) {
-            throw new IllegalStateException("Cannot seed the requested deposits within the Integer ID range");
-        }
-
-        LOGGER.info("Adding {} deposits to reach the local seed target of {}.",
-                remainingCount, targetDepositCount);
-        long insertedCount = 0;
-        while (insertedCount < remainingCount) {
-            int batchSize = (int) Math.min(SEED_BATCH_SIZE, remainingCount - insertedCount);
+    private void seedGeneratedDeposits() {
+        int generatedCount = targetDepositCount - SAMPLE_DEPOSIT_COUNT;
+        LOGGER.info("Adding {} deposits to reach the local seed target of {}.", generatedCount, targetDepositCount);
+        long nextId = SAMPLE_DEPOSIT_COUNT + 1;
+        int insertedCount = 0;
+        while (insertedCount < generatedCount) {
+            int batchSize = Math.min(SEED_BATCH_SIZE, generatedCount - insertedCount);
             insertDepositBatch(nextId, batchSize);
             nextId += batchSize;
             insertedCount += batchSize;
@@ -133,7 +118,7 @@ public class DatabaseSeeder implements ApplicationRunner {
                 long id = firstId + row;
                 statement.setInt(1, Math.toIntExact(id));
                 statement.setString(2, planTypeFor(id));
-                statement.setBigDecimal(3, SEEDED_BALANCE);
+                statement.setBigDecimal(3, GENERATED_BALANCE);
                 statement.setDate(4, Date.valueOf(openedDateFor(id)));
                 statement.setNull(5, Types.DATE);
             }
@@ -154,16 +139,14 @@ public class DatabaseSeeder implements ApplicationRunner {
         return LocalDate.now().minusDays(Math.floorMod(id, OPENED_DATE_RANGE_DAYS));
     }
 
-    private void seedWithdrawals() {
-        if (!withdrawalRepository.existsById(FIRST_WITHDRAWAL_ID)) {
-            withdrawalRepository.saveAll(List.of(
-                    new WithdrawalEntity(FIRST_WITHDRAWAL_ID,
-                            timeDepositRepository.getReferenceById(FIRST_DEPOSIT_ID),
-                            new BigDecimal("25.00"), LocalDate.of(2024, 1, 15)),
-                    new WithdrawalEntity(SECOND_WITHDRAWAL_ID,
-                            timeDepositRepository.getReferenceById(SECOND_DEPOSIT_ID),
-                            new BigDecimal("50.00"), LocalDate.of(2024, 1, 20))
-            ));
-        }
+    private void seedSampleWithdrawals() {
+        withdrawalRepository.saveAll(List.of(
+                new WithdrawalEntity(FIRST_WITHDRAWAL_ID,
+                        timeDepositRepository.getReferenceById(FIRST_DEPOSIT_ID),
+                        new BigDecimal("25.00"), LocalDate.of(2024, 1, 15)),
+                new WithdrawalEntity(SECOND_WITHDRAWAL_ID,
+                        timeDepositRepository.getReferenceById(SECOND_DEPOSIT_ID),
+                        new BigDecimal("50.00"), LocalDate.of(2024, 1, 20))
+        ));
     }
 }
