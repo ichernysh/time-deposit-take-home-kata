@@ -51,6 +51,12 @@ public class TimeDepositService implements RetrieveTimeDepositsUseCase, UpdateBa
 
     @Override
     @Transactional(readOnly = true)
+    public TimeDepositPage retrieveFirstPage(int limit) {
+        return retrieveDeposits(BEFORE_FIRST_ID, limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public TimeDepositPage retrieveDeposits(int afterId, int limit) {
         List<TimeDepositView> candidates = loadTimeDepositsPort.loadDepositsAfter(afterId, limit + 1);
         if (candidates.size() <= limit) {

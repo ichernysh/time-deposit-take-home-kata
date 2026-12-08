@@ -54,6 +54,8 @@ class TimeDepositApiIntegrationTest {
     private static final int BATCH_TEST_DEPOSIT_COUNT = 501;
     private static final int NOT_YET_ELIGIBLE_DEPOSIT_ID = 20_000;
     private static final int EXTRA_DEPOSIT_ID = 30_000;
+    private static final int NON_POSITIVE_DEPOSIT_ID = -1;
+    private static final BigDecimal SEEDED_SAMPLE_BALANCE = new BigDecimal("1000.00");
     private static final int SEEDED_WITHDRAWAL_COUNT = 2;
     private static final int LOCK_WAIT_SECONDS = 5;
     private static final long LOCK_CONTENTION_PROBE_MILLISECONDS = 100;
@@ -124,6 +126,20 @@ class TimeDepositApiIntegrationTest {
                 .andExpect(jsonPath("$.deposits[0].id").value(3))
                 .andExpect(jsonPath("$.deposits[1].id").value(4))
                 .andExpect(jsonPath("$.nextAfterId").value(4));
+    }
+
+    @Test
+    void defaultPageAndUpdate_coverDepositsWithNonPositiveIds() throws Exception {
+        timeDepositRepository.save(new TimeDepositEntity(
+                NON_POSITIVE_DEPOSIT_ID, "basic", SEEDED_SAMPLE_BALANCE, LocalDate.of(2024, 1, 1), null));
+
+        mockMvc.perform(post("/api/time-deposits/update-balances").param("asOfDate", AS_OF_DATE.toString()))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/time-deposits").param("limit", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deposits[0].id").value(NON_POSITIVE_DEPOSIT_ID))
+                .andExpect(jsonPath("$.deposits[0].balance").value(1000.83));
     }
 
     @Test

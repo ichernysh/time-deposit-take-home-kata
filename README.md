@@ -171,7 +171,7 @@ To use PostgreSQL instead, set `SPRING_PROFILES_ACTIVE=shared`, `DATABASE_URL`,
 The same calls with curl:
 
 ```sh
-curl "http://localhost:8080/api/time-deposits?afterId=0&limit=100"
+curl "http://localhost:8080/api/time-deposits?limit=100"
 curl -X POST "http://localhost:8080/api/time-deposits/update-balances?asOfDate=2024-02-15"
 ```
 

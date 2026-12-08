@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.ikigaidigital.adapter.in.web.dto.DepositPageResponse;
 import org.ikigaidigital.application.BalanceUpdateInProgressException;
+import org.ikigaidigital.application.model.TimeDepositPage;
 import org.ikigaidigital.application.port.in.RetrieveTimeDepositsUseCase;
 import org.ikigaidigital.application.port.in.UpdateBalancesUseCase;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -31,7 +32,6 @@ public class TimeDepositController {
     private static final String DEFAULT_PAGE_SIZE = "100";
     private static final int MIN_PAGE_SIZE = 1;
     private static final int MAX_PAGE_SIZE = 500;
-    private static final String DEFAULT_AFTER_ID = "0";
 
     private final RetrieveTimeDepositsUseCase retrieveTimeDeposits;
     private final UpdateBalancesUseCase updateBalances;
@@ -49,11 +49,15 @@ public class TimeDepositController {
     @ApiResponse(responseCode = "400", description = "limit is outside 1-500", content = @Content)
     @GetMapping
     public DepositPageResponse retrieveDeposits(
-            @Parameter(description = "Return deposits with an id greater than this value")
-            @RequestParam(defaultValue = DEFAULT_AFTER_ID) int afterId,
+            @Parameter(description = "Return deposits with an id greater than this value; omit it to start "
+                    + "from the first deposit")
+            @RequestParam(required = false) Integer afterId,
             @Parameter(description = "Maximum number of deposits in the page (1-500)")
             @RequestParam(defaultValue = DEFAULT_PAGE_SIZE) @Min(MIN_PAGE_SIZE) @Max(MAX_PAGE_SIZE) int limit) {
-        return DepositPageResponse.from(retrieveTimeDeposits.retrieveDeposits(afterId, limit));
+        TimeDepositPage page = afterId == null
+                ? retrieveTimeDeposits.retrieveFirstPage(limit)
+                : retrieveTimeDeposits.retrieveDeposits(afterId, limit);
+        return DepositPageResponse.from(page);
     }
 
     @Operation(summary = "Update the balances of all time deposits",
