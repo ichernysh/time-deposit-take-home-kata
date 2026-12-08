@@ -1,21 +1,41 @@
 package org.ikigaidigital;
 
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.time.LocalDate;
-import java.util.*;
+import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-public class TimeDepositCalculatorTest {
-    @Test
-    public void updateBalance_Test() {
-        TimeDepositCalculator calc = new TimeDepositCalculator();
-        List<TimeDeposit> plans = Arrays.asList(
-            new TimeDeposit(1,"basic", 1234567.00, LocalDate.of(2024, 1, 1))
-        );
-        calc.updateBalance(plans, LocalDate.of(2024, 2, 15));
+class TimeDepositCalculatorTest {
+    private static final LocalDate AS_OF_DATE = LocalDate.of(2024, 2, 15);
 
-        assertThat(1).isEqualTo(1);
+    @ParameterizedTest
+    @MethodSource("balanceScenarios")
+    void updateBalance_preservesExistingResults(String planType, long ageInDays, double initialBalance,
+                                                double expectedBalance, LocalDate expectedAppliedDate) {
+        TimeDeposit deposit = new TimeDeposit(
+                1, planType, initialBalance, AS_OF_DATE.minusDays(ageInDays));
+
+        new TimeDepositCalculator().updateBalance(List.of(deposit), AS_OF_DATE);
+
+        assertThat(deposit.getBalance()).isEqualTo(expectedBalance);
+        assertThat(deposit.getLastInterestAppliedDate()).isEqualTo(expectedAppliedDate);
+    }
+
+    private static Stream<Arguments> balanceScenarios() {
+        return Stream.of(
+                Arguments.of("basic", 45L, 1234567.00, 1235595.81, AS_OF_DATE),
+                Arguments.of("basic", 30L, 1000.00, 1000.00, null),
+                Arguments.of("basic", 45L, 6.00, 6.01, AS_OF_DATE),
+                Arguments.of("student", 31L, 1000.00, 1002.50, AS_OF_DATE),
+                Arguments.of("student", 366L, 1000.00, 1000.00, null),
+                Arguments.of("premium", 45L, 1000.00, 1000.00, null),
+                Arguments.of("premium", 46L, 1000.00, 1004.17, AS_OF_DATE),
+                Arguments.of("unknown", 100L, 1000.00, 1000.00, null)
+        );
     }
 }
