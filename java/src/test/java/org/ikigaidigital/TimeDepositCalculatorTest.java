@@ -49,6 +49,30 @@ class TimeDepositCalculatorTest {
         assertThat(deposit.getLastInterestAppliedDate()).isEqualTo(AS_OF_DATE);
     }
 
+    @Test
+    void updateBalance_keepsAnExistingAppliedDateWhenNoInterestIsDue() {
+        LocalDate previouslyApplied = LocalDate.of(2023, 12, 15);
+        TimeDeposit deposit = new TimeDeposit(1, "student", 1000.00, AS_OF_DATE.minusDays(400), previouslyApplied);
+
+        new TimeDepositCalculator().updateBalance(List.of(deposit), AS_OF_DATE);
+
+        assertThat(deposit.getBalance()).isEqualTo(1000.00);
+        assertThat(deposit.getLastInterestAppliedDate()).isEqualTo(previouslyApplied);
+    }
+
+    @Test
+    void updateBalance_updatesEveryDepositInOneCall() {
+        TimeDeposit basic = new TimeDeposit(1, "basic", 1000.00, AS_OF_DATE.minusDays(45));
+        TimeDeposit student = new TimeDeposit(2, "student", 2000.00, AS_OF_DATE.minusDays(45));
+        TimeDeposit premium = new TimeDeposit(3, "premium", 3000.00, AS_OF_DATE.minusDays(46));
+
+        new TimeDepositCalculator().updateBalance(List.of(basic, student, premium), AS_OF_DATE);
+
+        assertThat(basic.getBalance()).isEqualTo(1000.83);
+        assertThat(student.getBalance()).isEqualTo(2005.00);
+        assertThat(premium.getBalance()).isEqualTo(3012.50);
+    }
+
     private static Stream<Arguments> balanceScenarios() {
         return Stream.of(
                 Arguments.of("basic", 45L, 1234567.00, 1235595.81, AS_OF_DATE),
