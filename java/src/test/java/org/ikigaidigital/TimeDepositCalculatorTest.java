@@ -31,6 +31,7 @@ class TimeDepositCalculatorTest {
                 Arguments.of("basic", 45L, 1234567.00, 1235595.81, AS_OF_DATE),
                 Arguments.of("basic", 30L, 1000.00, 1000.00, null),
                 Arguments.of("basic", 45L, 6.00, 6.01, AS_OF_DATE),
+                Arguments.of("basic", 45L, 342.00, 342.28, AS_OF_DATE),
                 Arguments.of("student", 31L, 1000.00, 1002.50, AS_OF_DATE),
                 Arguments.of("student", 366L, 1000.00, 1000.00, null),
                 Arguments.of("premium", 45L, 1000.00, 1000.00, null),

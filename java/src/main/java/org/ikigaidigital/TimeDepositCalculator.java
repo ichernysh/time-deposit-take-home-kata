@@ -26,7 +26,7 @@ public class TimeDepositCalculator {
             long age = ChronoUnit.DAYS.between(deposit.getOpenedDate(), asOfDate);
             double interest = calculateInterest(deposit, age);
             double updatedBalance = deposit.getBalance()
-                    + BigDecimal.valueOf(interest).setScale(2, RoundingMode.HALF_UP).doubleValue();
+                    + new BigDecimal(interest).setScale(2, RoundingMode.HALF_UP).doubleValue();
             deposit.setBalance(updatedBalance);
             if (interest > 0) {
                 deposit.setLastInterestAppliedDate(asOfDate);
