@@ -1,17 +1,19 @@
 package org.ikigaidigital.api;
 
+import jakarta.persistence.PessimisticLockException;
+import jakarta.persistence.LockTimeoutException;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.ikigaidigital.api.dto.DepositPageResponse;
 import org.ikigaidigital.service.TimeDepositService;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 
-@Validated
 @RestController
 @RequestMapping("/api/time-deposits")
 public class TimeDepositController {
@@ -37,8 +39,17 @@ public class TimeDepositController {
     public ResponseEntity<Void> updateBalances(
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOfDate) {
-        LocalDate effectiveDate = asOfDate == null ? LocalDate.now() : asOfDate;
+        LocalDate today = LocalDate.now();
+        LocalDate effectiveDate = asOfDate == null ? today : asOfDate;
+        if (effectiveDate.isAfter(today)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "asOfDate must not be in the future");
+        }
         timeDepositService.updateAllBalances(effectiveDate);
         return ResponseEntity.noContent().build();
+    }
+
+    @ExceptionHandler({PessimisticLockException.class, LockTimeoutException.class})
+    public ResponseEntity<Void> handleUpdateInProgress() {
+        return ResponseEntity.status(HttpStatus.CONFLICT).build();
     }
 }

@@ -32,7 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.url=jdbc:h2:mem:time-deposit-test;DB_CLOSE_DELAY=-1",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "app.seed.target-deposit-count=1005",
-        "app.update.batch-size=500"
+        "app.update.batch-size=500",
+        "app.update.lock-timeout-ms=1000"
 })
 @AutoConfigureMockMvc
 class TimeDepositApiIntegrationTest {
@@ -231,6 +232,48 @@ class TimeDepositApiIntegrationTest {
             releaseLock.countDown();
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void updateBalances_returnsConflictWhenTheRowLockIsNotReleasedInTime() throws Exception {
+        CountDownLatch lockHeld = new CountDownLatch(1);
+        CountDownLatch releaseLock = new CountDownLatch(1);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+
+        try {
+            Future<?> lockHolder = executor.submit(() -> transactionTemplate.executeWithoutResult(status -> {
+                TimeDepositEntity firstDeposit = timeDepositRepository.findFirstByOrderByIdAsc().orElseThrow();
+                entityManager.lock(firstDeposit, LockModeType.PESSIMISTIC_WRITE);
+                lockHeld.countDown();
+                await(releaseLock);
+            }));
+            assertThat(lockHeld.await(LOCK_WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
+
+            mockMvc.perform(post("/api/time-deposits/update-balances").param("asOfDate", "2024-02-15"))
+                    .andExpect(status().isConflict());
+
+            releaseLock.countDown();
+            lockHolder.get(LOCK_WAIT_SECONDS, TimeUnit.SECONDS);
+        } finally {
+            releaseLock.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void retrieveDeposits_rejectsOutOfRangeLimit() throws Exception {
+        mockMvc.perform(get("/api/time-deposits").param("limit", "0"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/time-deposits").param("limit", "501"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateBalances_rejectsFutureAsOfDate() throws Exception {
+        mockMvc.perform(post("/api/time-deposits/update-balances")
+                        .param("asOfDate", LocalDate.now().plusDays(1).toString()))
+                .andExpect(status().isBadRequest());
     }
 
     private static void await(CountDownLatch latch) {

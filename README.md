@@ -162,7 +162,7 @@ GET http://localhost:8080/api/time-deposits?afterId=0&limit=100
 POST http://localhost:8080/api/time-deposits/update-balances?asOfDate=2024-02-15
 ```
 
-Omit `asOfDate` to use today's date. Follow the returned `nextAfterId` to retrieve the next page;
+Omit `asOfDate` to use today's date; a future date is rejected with 400, and so is a `limit` outside 1–500. If another update holds the lock past `app.update.lock-timeout-ms`, the request returns 409. Follow the returned `nextAfterId` to retrieve the next page;
 a null value means there are no more deposits. The local database is stored under `java/data/`.
 Balance updates use Spring Data JPA keyset queries to read eligible deposits in configurable
 20,000-row pages. Changed entities are persisted through Hibernate JDBC batching, configured at

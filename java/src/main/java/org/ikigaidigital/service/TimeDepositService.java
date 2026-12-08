@@ -34,18 +34,21 @@ public class TimeDepositService {
     private static final Logger LOGGER = LoggerFactory.getLogger(TimeDepositService.class);
     private static final int PAGE_LOOKAHEAD = 1;
     private static final int FIRST_PAGE_INDEX = 0;
+    private static final String LOCK_TIMEOUT_HINT = "jakarta.persistence.lock.timeout";
 
     private final TimeDepositRepository timeDepositRepository;
     private final WithdrawalRepository withdrawalRepository;
     private final TimeDepositCalculator calculator;
     private final EntityManager entityManager;
     private final int depositUpdateBatchSize;
+    private final int lockTimeoutMillis;
 
     public TimeDepositService(TimeDepositRepository timeDepositRepository,
                               WithdrawalRepository withdrawalRepository,
                               TimeDepositCalculator calculator,
                               EntityManager entityManager,
-                              @Value("${app.update.batch-size}") int depositUpdateBatchSize) {
+                              @Value("${app.update.batch-size}") int depositUpdateBatchSize,
+                              @Value("${app.update.lock-timeout-ms}") int lockTimeoutMillis) {
         if (depositUpdateBatchSize < 1) {
             throw new IllegalArgumentException("Deposit update batch size must be positive");
         }
@@ -54,6 +57,7 @@ public class TimeDepositService {
         this.calculator = calculator;
         this.entityManager = entityManager;
         this.depositUpdateBatchSize = depositUpdateBatchSize;
+        this.lockTimeoutMillis = lockTimeoutMillis;
     }
 
     @Transactional(readOnly = true)
@@ -80,7 +84,8 @@ public class TimeDepositService {
         boolean completedSuccessfully = false;
         try {
             timeDepositRepository.findFirstByOrderByIdAsc()
-                    .ifPresent(deposit -> entityManager.lock(deposit, LockModeType.PESSIMISTIC_WRITE));
+                    .ifPresent(deposit -> entityManager.lock(deposit, LockModeType.PESSIMISTIC_WRITE,
+                            Map.of(LOCK_TIMEOUT_HINT, lockTimeoutMillis)));
             LocalDate eligibilityCutoff = asOfDate.minusDays(TimeDepositCalculator.MINIMUM_ELIGIBLE_AGE_DAYS);
             LocalDate interestPeriodStart = YearMonth.from(asOfDate).atDay(1);
             LocalDate afterOpenedDate = null;
