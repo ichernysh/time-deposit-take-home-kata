@@ -193,7 +193,7 @@ Hexagonal layout under `java/src/main/java/org/ikigaidigital`:
 
 | Package | Role |
 |---------|------|
-| root (`TimeDeposit`, `TimeDepositCalculator`) and `interest` | Domain: the original calculator, with one `InterestPolicy` per plan. Each policy decides eligibility and the monthly amount; the calculator keeps the shared rounding. Add a plan by implementing `InterestPolicy` and registering it as a bean in `DomainConfig`. |
+| root (`TimeDeposit`, `TimeDepositCalculator`) and `interest` | Domain: the original calculator, with one `InterestPolicy` per plan. Each policy decides eligibility and the monthly amount; the calculator keeps the shared rounding. Add a plan by implementing `InterestPolicy` and listing it in `InterestPolicies.defaults()`, the single registry used by the app and the tests. |
 | `application` | Use cases (`port.in`), outbound ports (`port.out`), read models (`model`) and `TimeDepositService`, which also resolves "today" from an injected `Clock`. |
 | `adapter.in.web` | REST controller and response DTOs. |
 | `adapter.out.persistence` | JPA entities, repositories, the persistence adapter, the database update lock and the local seeder. |

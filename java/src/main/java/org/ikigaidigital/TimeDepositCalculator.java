@@ -1,9 +1,7 @@
 package org.ikigaidigital;
 
-import org.ikigaidigital.interest.BasicInterestPolicy;
+import org.ikigaidigital.interest.InterestPolicies;
 import org.ikigaidigital.interest.InterestPolicy;
-import org.ikigaidigital.interest.PremiumInterestPolicy;
-import org.ikigaidigital.interest.StudentInterestPolicy;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -18,7 +16,7 @@ public class TimeDepositCalculator {
     private final Map<String, InterestPolicy> policiesByPlanType;
 
     public TimeDepositCalculator() {
-        this(List.of(new BasicInterestPolicy(), new StudentInterestPolicy(), new PremiumInterestPolicy()));
+        this(InterestPolicies.defaults());
     }
 
     public TimeDepositCalculator(List<InterestPolicy> policies) {
