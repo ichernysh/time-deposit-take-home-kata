@@ -3,7 +3,7 @@ package org.ikigaidigital.interest;
 import org.ikigaidigital.TimeDeposit;
 
 public interface InterestPolicy {
-    long MINIMUM_ELIGIBLE_AGE_DAYS = 30;
+    long INTEREST_FREE_PERIOD_DAYS = 30;
     int MONTHS_PER_YEAR = 12;
 
     String planType();
