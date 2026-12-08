@@ -1,5 +1,7 @@
 package org.ikigaidigital;
 
+import org.ikigaidigital.interest.InterestPolicy;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -24,6 +26,27 @@ class TimeDepositCalculatorTest {
 
         assertThat(deposit.getBalance()).isEqualTo(expectedBalance);
         assertThat(deposit.getLastInterestAppliedDate()).isEqualTo(expectedAppliedDate);
+    }
+
+    @Test
+    void updateBalance_appliesAnAdditionalPlanPolicy() {
+        InterestPolicy flatPolicy = new InterestPolicy() {
+            @Override
+            public String planType() {
+                return "flat";
+            }
+
+            @Override
+            public double monthlyInterest(TimeDeposit deposit, long ageDays) {
+                return 2.50;
+            }
+        };
+        TimeDeposit deposit = new TimeDeposit(1, "flat", 100.00, AS_OF_DATE.minusDays(31));
+
+        new TimeDepositCalculator(List.of(flatPolicy)).updateBalance(List.of(deposit), AS_OF_DATE);
+
+        assertThat(deposit.getBalance()).isEqualTo(102.50);
+        assertThat(deposit.getLastInterestAppliedDate()).isEqualTo(AS_OF_DATE);
     }
 
     private static Stream<Arguments> balanceScenarios() {
