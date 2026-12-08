@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "app.update.batch-size=2",
-        "app.update.lock-timeout-ms=1000"
+        "app.update.lock-timeout=1s"
 })
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)

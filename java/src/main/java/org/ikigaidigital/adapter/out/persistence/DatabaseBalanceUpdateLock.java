@@ -7,7 +7,7 @@ import jakarta.persistence.PessimisticLockException;
 import org.ikigaidigital.adapter.out.persistence.repository.TimeDepositRepository;
 import org.ikigaidigital.application.BalanceUpdateInProgressException;
 import org.ikigaidigital.application.port.out.BalanceUpdateLockPort;
-import org.springframework.beans.factory.annotation.Value;
+import org.ikigaidigital.config.UpdateProperties;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
@@ -17,19 +17,16 @@ public class DatabaseBalanceUpdateLock implements BalanceUpdateLockPort {
     private final TimeDepositRepository timeDepositRepository;
     private final EntityManager entityManager;
     private final DatabaseKind databaseKind;
-    private final int lockTimeoutMillis;
+    private final long lockTimeoutMillis;
 
     public DatabaseBalanceUpdateLock(TimeDepositRepository timeDepositRepository,
                                      EntityManager entityManager,
                                      DataSource dataSource,
-                                     @Value("${app.update.lock-timeout-ms}") int lockTimeoutMillis) {
-        if (lockTimeoutMillis < 1) {
-            throw new IllegalArgumentException("Lock timeout must be positive");
-        }
+                                     UpdateProperties updateProperties) {
         this.timeDepositRepository = timeDepositRepository;
         this.entityManager = entityManager;
         this.databaseKind = DatabaseKind.of(dataSource);
-        this.lockTimeoutMillis = lockTimeoutMillis;
+        this.lockTimeoutMillis = updateProperties.lockTimeout().toMillis();
     }
 
     @Override

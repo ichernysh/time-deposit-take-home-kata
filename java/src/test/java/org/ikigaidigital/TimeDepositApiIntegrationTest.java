@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "app.seed.target-deposit-count=1005",
         "app.update.batch-size=500",
-        "app.update.lock-timeout-ms=1000"
+        "app.update.lock-timeout=1s"
 })
 @AutoConfigureMockMvc
 class TimeDepositApiIntegrationTest {

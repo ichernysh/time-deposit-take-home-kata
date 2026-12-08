@@ -11,8 +11,6 @@ import org.ikigaidigital.application.port.out.BalanceUpdatePort;
 import org.ikigaidigital.application.port.out.LoadTimeDepositsPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -20,7 +18,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-@Service
 public class TimeDepositService implements RetrieveTimeDepositsUseCase, UpdateBalancesUseCase {
     private static final Logger LOGGER = LoggerFactory.getLogger(TimeDepositService.class);
     private static final int BEFORE_FIRST_ID = Integer.MIN_VALUE;
@@ -37,7 +34,7 @@ public class TimeDepositService implements RetrieveTimeDepositsUseCase, UpdateBa
                               BalanceUpdateLockPort balanceUpdateLock,
                               TimeDepositCalculator calculator,
                               Clock clock,
-                              @Value("${app.update.batch-size}") int batchSize) {
+                              int batchSize) {
         if (batchSize < 1) {
             throw new IllegalArgumentException("Deposit update batch size must be positive");
         }
