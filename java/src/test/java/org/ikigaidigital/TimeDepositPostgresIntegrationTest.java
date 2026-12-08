@@ -1,7 +1,6 @@
 package org.ikigaidigital;
 
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.LockModeType;
 import org.ikigaidigital.adapter.out.persistence.DatabaseSeeder;
 import org.ikigaidigital.adapter.out.persistence.entity.TimeDepositEntity;
 import org.ikigaidigital.adapter.out.persistence.entity.WithdrawalEntity;
@@ -17,7 +16,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -25,11 +23,6 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -112,37 +105,10 @@ class TimeDepositPostgresIntegrationTest {
     @Test
     @Timeout(value = LOCK_WAIT_SECONDS * 2, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void updateBalances_returnsConflictWhenTheLockOutlivesTheTimeout() throws Exception {
-        CountDownLatch lockHeld = new CountDownLatch(1);
-        CountDownLatch releaseLock = new CountDownLatch(1);
-        ExecutorService executor = Executors.newSingleThreadExecutor();
-        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
-
-        try {
-            Future<?> lockHolder = executor.submit(() -> transactionTemplate.executeWithoutResult(status -> {
-                TimeDepositEntity firstDeposit = timeDepositRepository.findFirstByOrderByIdAsc().orElseThrow();
-                entityManager.lock(firstDeposit, LockModeType.PESSIMISTIC_WRITE);
-                lockHeld.countDown();
-                awaitUninterruptibly(releaseLock);
-            }));
-            assertThat(lockHeld.await(LOCK_WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
-
+        try (RowLockHolder ignored = RowLockHolder.lockFirstDeposit(
+                transactionManager, timeDepositRepository, entityManager)) {
             mockMvc.perform(post("/api/time-deposits/update-balances").param("asOfDate", AS_OF_DATE))
                     .andExpect(status().isConflict());
-
-            releaseLock.countDown();
-            lockHolder.get(LOCK_WAIT_SECONDS, TimeUnit.SECONDS);
-        } finally {
-            releaseLock.countDown();
-            executor.shutdownNow();
-        }
-    }
-
-    private static void awaitUninterruptibly(CountDownLatch latch) {
-        try {
-            latch.await();
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while holding the database lock", exception);
         }
     }
 }
