@@ -15,8 +15,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 public class TimeDepositCalculator {
-    public static final long MINIMUM_ELIGIBLE_AGE_DAYS = 30;
-
     private final Map<String, InterestPolicy> policiesByPlanType;
 
     public TimeDepositCalculator() {
@@ -42,10 +40,6 @@ public class TimeDepositCalculator {
     }
 
     private double calculateInterest(TimeDeposit deposit, long ageDays) {
-        if (ageDays <= MINIMUM_ELIGIBLE_AGE_DAYS) {
-            return 0;
-        }
-
         InterestPolicy policy = policiesByPlanType.get(deposit.getPlanType());
         return policy == null ? 0 : policy.monthlyInterest(deposit, ageDays);
     }

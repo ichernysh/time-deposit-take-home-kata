@@ -29,7 +29,7 @@ class TimeDepositCalculatorTest {
     }
 
     @Test
-    void updateBalance_appliesAnAdditionalPlanPolicy() {
+    void updateBalance_letsAnAdditionalPlanPolicyDecideEligibility() {
         InterestPolicy flatPolicy = new InterestPolicy() {
             @Override
             public String planType() {
@@ -41,7 +41,7 @@ class TimeDepositCalculatorTest {
                 return 2.50;
             }
         };
-        TimeDeposit deposit = new TimeDeposit(1, "flat", 100.00, AS_OF_DATE.minusDays(31));
+        TimeDeposit deposit = new TimeDeposit(1, "flat", 100.00, AS_OF_DATE.minusDays(10));
 
         new TimeDepositCalculator(List.of(flatPolicy)).updateBalance(List.of(deposit), AS_OF_DATE);
 

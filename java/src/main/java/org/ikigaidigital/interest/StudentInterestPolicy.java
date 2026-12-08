@@ -13,6 +13,8 @@ public final class StudentInterestPolicy implements InterestPolicy {
 
     @Override
     public double monthlyInterest(TimeDeposit deposit, long ageDays) {
-        return ageDays < MAXIMUM_AGE_DAYS ? InterestPolicy.monthlyShare(deposit.getBalance(), ANNUAL_RATE) : 0;
+        return ageDays > MINIMUM_ELIGIBLE_AGE_DAYS && ageDays < MAXIMUM_AGE_DAYS
+                ? InterestPolicy.monthlyShare(deposit.getBalance(), ANNUAL_RATE)
+                : 0;
     }
 }

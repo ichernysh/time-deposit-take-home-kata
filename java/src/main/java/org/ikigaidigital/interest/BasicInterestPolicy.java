@@ -12,6 +12,6 @@ public final class BasicInterestPolicy implements InterestPolicy {
 
     @Override
     public double monthlyInterest(TimeDeposit deposit, long ageDays) {
-        return InterestPolicy.monthlyShare(deposit.getBalance(), ANNUAL_RATE);
+        return ageDays > MINIMUM_ELIGIBLE_AGE_DAYS ? InterestPolicy.monthlyShare(deposit.getBalance(), ANNUAL_RATE) : 0;
     }
 }

@@ -7,6 +7,7 @@ import org.ikigaidigital.adapter.out.persistence.entity.TimeDepositEntity;
 import org.ikigaidigital.adapter.out.persistence.repository.TimeDepositRepository;
 import org.ikigaidigital.adapter.out.persistence.repository.WithdrawalRepository;
 import org.ikigaidigital.application.TimeDepositService;
+import org.ikigaidigital.interest.InterestPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,9 +43,9 @@ class TimeDepositApiIntegrationTest {
     private static final LocalDate SECOND_CALL_DATE = LocalDate.of(2024, 2, 29);
     private static final LocalDate BATCH_TEST_AS_OF_DATE = LocalDate.of(2020, 1, 1);
     private static final LocalDate ELIGIBLE_OPENED_DATE = BATCH_TEST_AS_OF_DATE.minusDays(
-            TimeDepositCalculator.MINIMUM_ELIGIBLE_AGE_DAYS + 1);
+            InterestPolicy.MINIMUM_ELIGIBLE_AGE_DAYS + 1);
     private static final LocalDate NOT_YET_ELIGIBLE_OPENED_DATE = BATCH_TEST_AS_OF_DATE.minusDays(
-            TimeDepositCalculator.MINIMUM_ELIGIBLE_AGE_DAYS);
+            InterestPolicy.MINIMUM_ELIGIBLE_AGE_DAYS);
     private static final BigDecimal BATCH_TEST_INITIAL_BALANCE = new BigDecimal("1200.00");
     private static final BigDecimal BATCH_TEST_UPDATED_BALANCE = new BigDecimal("1201.00");
     private static final BigDecimal SEEDED_SAMPLE_BALANCE = new BigDecimal("1000.00");
