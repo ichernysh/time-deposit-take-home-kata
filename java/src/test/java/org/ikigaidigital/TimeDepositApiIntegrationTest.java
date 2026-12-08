@@ -263,6 +263,18 @@ class TimeDepositApiIntegrationTest {
     }
 
     @Test
+    void openApiContract_exposesExactlyTheTwoEndpoints() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.title").value("Time Deposit API"))
+                .andExpect(jsonPath("$.paths.length()").value(2))
+                .andExpect(jsonPath("$.paths['/api/time-deposits'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/time-deposits/update-balances'].post.responses['204']").exists())
+                .andExpect(jsonPath("$.paths['/api/time-deposits/update-balances'].post.responses['200']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/time-deposits/update-balances'].post.responses['409']").exists());
+    }
+
+    @Test
     void retrieveDeposits_rejectsOutOfRangeLimit() throws Exception {
         mockMvc.perform(get("/api/time-deposits").param("limit", "0"))
                 .andExpect(status().isBadRequest());
