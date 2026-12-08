@@ -1,5 +1,7 @@
 node_modules/
 target/
+.mvn-test.log
+java/data/
 .DS_Store
 bin/
 obj/
