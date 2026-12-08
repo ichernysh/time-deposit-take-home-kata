@@ -25,4 +25,4 @@ The work ran in two phases.
 ## Cost
 
 - **Copilot:** the existing Copilot subscription. No per-task spend or token count was available.
-- **Claude Code:** TODO — add the subscription plan or API spend.
+- **Claude Code:** Claude Pro subscription. No per-task spend or token count was tracked.
