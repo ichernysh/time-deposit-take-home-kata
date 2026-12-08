@@ -3,9 +3,10 @@ package org.ikigaidigital.application;
 import org.ikigaidigital.TimeDeposit;
 import org.ikigaidigital.TimeDepositCalculator;
 import org.ikigaidigital.application.port.in.RetrieveTimeDepositsUseCase;
-import org.ikigaidigital.application.port.in.TimeDepositPage;
-import org.ikigaidigital.application.port.in.TimeDepositView;
+import org.ikigaidigital.application.model.TimeDepositPage;
+import org.ikigaidigital.application.model.TimeDepositView;
 import org.ikigaidigital.application.port.in.UpdateBalancesUseCase;
+import org.ikigaidigital.application.port.out.BalanceUpdateLockPort;
 import org.ikigaidigital.application.port.out.BalanceUpdatePort;
 import org.ikigaidigital.application.port.out.LoadTimeDepositsPort;
 import org.slf4j.Logger;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -25,19 +27,25 @@ public class TimeDepositService implements RetrieveTimeDepositsUseCase, UpdateBa
 
     private final LoadTimeDepositsPort loadTimeDepositsPort;
     private final BalanceUpdatePort balanceUpdatePort;
+    private final BalanceUpdateLockPort balanceUpdateLock;
     private final TimeDepositCalculator calculator;
+    private final Clock clock;
     private final int batchSize;
 
     public TimeDepositService(LoadTimeDepositsPort loadTimeDepositsPort,
                               BalanceUpdatePort balanceUpdatePort,
+                              BalanceUpdateLockPort balanceUpdateLock,
                               TimeDepositCalculator calculator,
+                              Clock clock,
                               @Value("${app.update.batch-size}") int batchSize) {
         if (batchSize < 1) {
             throw new IllegalArgumentException("Deposit update batch size must be positive");
         }
         this.loadTimeDepositsPort = loadTimeDepositsPort;
         this.balanceUpdatePort = balanceUpdatePort;
+        this.balanceUpdateLock = balanceUpdateLock;
         this.calculator = calculator;
+        this.clock = clock;
         this.batchSize = batchSize;
     }
 
@@ -55,11 +63,17 @@ public class TimeDepositService implements RetrieveTimeDepositsUseCase, UpdateBa
 
     @Override
     @Transactional
+    public void updateAllBalancesAsOfToday() {
+        updateAllBalances(LocalDate.now(clock));
+    }
+
+    @Override
+    @Transactional
     public void updateAllBalances(LocalDate asOfDate) {
         long startedAtNanos = System.nanoTime();
         long processedDepositCount = 0;
         try {
-            balanceUpdatePort.lockBalanceUpdates();
+            balanceUpdateLock.acquire();
             int afterId = BEFORE_FIRST_ID;
             List<TimeDeposit> batch;
             while (!(batch = balanceUpdatePort.loadBatchAfter(afterId, batchSize)).isEmpty()) {

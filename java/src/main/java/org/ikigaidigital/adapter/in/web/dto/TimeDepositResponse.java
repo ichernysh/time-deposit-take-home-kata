@@ -1,6 +1,6 @@
 package org.ikigaidigital.adapter.in.web.dto;
 
-import org.ikigaidigital.application.port.in.TimeDepositView;
+import org.ikigaidigital.application.model.TimeDepositView;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

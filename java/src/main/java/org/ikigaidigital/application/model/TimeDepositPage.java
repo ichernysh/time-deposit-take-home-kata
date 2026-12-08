@@ -1,4 +1,4 @@
-package org.ikigaidigital.application.port.in;
+package org.ikigaidigital.application.model;
 
 import java.util.List;
 

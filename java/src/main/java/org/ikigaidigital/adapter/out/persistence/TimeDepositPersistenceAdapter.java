@@ -1,24 +1,18 @@
 package org.ikigaidigital.adapter.out.persistence;
 
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.LockModeType;
-import jakarta.persistence.LockTimeoutException;
-import jakarta.persistence.PessimisticLockException;
 import org.ikigaidigital.TimeDeposit;
 import org.ikigaidigital.adapter.out.persistence.entity.TimeDepositEntity;
 import org.ikigaidigital.adapter.out.persistence.entity.WithdrawalEntity;
 import org.ikigaidigital.adapter.out.persistence.repository.TimeDepositRepository;
 import org.ikigaidigital.adapter.out.persistence.repository.WithdrawalRepository;
-import org.ikigaidigital.application.port.in.TimeDepositView;
-import org.ikigaidigital.application.port.in.WithdrawalView;
-import org.ikigaidigital.application.port.out.BalanceUpdateInProgressException;
+import org.ikigaidigital.application.model.TimeDepositView;
+import org.ikigaidigital.application.model.WithdrawalView;
 import org.ikigaidigital.application.port.out.BalanceUpdatePort;
 import org.ikigaidigital.application.port.out.LoadTimeDepositsPort;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
-import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
@@ -33,22 +27,13 @@ public class TimeDepositPersistenceAdapter implements LoadTimeDepositsPort, Bala
     private final TimeDepositRepository timeDepositRepository;
     private final WithdrawalRepository withdrawalRepository;
     private final EntityManager entityManager;
-    private final DatabaseKind databaseKind;
-    private final int lockTimeoutMillis;
 
     public TimeDepositPersistenceAdapter(TimeDepositRepository timeDepositRepository,
                                          WithdrawalRepository withdrawalRepository,
-                                         EntityManager entityManager,
-                                         DataSource dataSource,
-                                         @Value("${app.update.lock-timeout-ms}") int lockTimeoutMillis) {
-        if (lockTimeoutMillis < 1) {
-            throw new IllegalArgumentException("Lock timeout must be positive");
-        }
+                                         EntityManager entityManager) {
         this.timeDepositRepository = timeDepositRepository;
         this.withdrawalRepository = withdrawalRepository;
         this.entityManager = entityManager;
-        this.databaseKind = DatabaseKind.of(dataSource);
-        this.lockTimeoutMillis = lockTimeoutMillis;
     }
 
     @Override
@@ -59,17 +44,6 @@ public class TimeDepositPersistenceAdapter implements LoadTimeDepositsPort, Bala
         return deposits.stream()
                 .map(deposit -> toView(deposit, withdrawalsByDepositId.getOrDefault(deposit.getId(), List.of())))
                 .toList();
-    }
-
-    @Override
-    public void lockBalanceUpdates() {
-        try {
-            applyLockTimeout();
-            timeDepositRepository.findFirstByOrderByIdAsc()
-                    .ifPresent(deposit -> entityManager.lock(deposit, LockModeType.PESSIMISTIC_WRITE));
-        } catch (PessimisticLockException | LockTimeoutException exception) {
-            throw new BalanceUpdateInProgressException(exception);
-        }
     }
 
     @Override
@@ -89,18 +63,6 @@ public class TimeDepositPersistenceAdapter implements LoadTimeDepositsPort, Bala
         }
         entityManager.flush();
         entityManager.clear();
-    }
-
-    // Hibernate ignores the JPA lock-timeout hint for H2 and PostgreSQL, so set the database timeout directly.
-    private void applyLockTimeout() {
-        String statement = switch (databaseKind) {
-            case POSTGRESQL -> "SET LOCAL lock_timeout = '" + lockTimeoutMillis + "ms'";
-            case H2 -> "SET LOCK_TIMEOUT " + lockTimeoutMillis;
-            case OTHER -> null;
-        };
-        if (statement != null) {
-            entityManager.createNativeQuery(statement).executeUpdate();
-        }
     }
 
     private Map<Integer, List<WithdrawalView>> loadWithdrawals(List<TimeDepositEntity> deposits) {

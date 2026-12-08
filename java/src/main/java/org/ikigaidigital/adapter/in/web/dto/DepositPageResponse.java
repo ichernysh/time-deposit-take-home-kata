@@ -1,6 +1,6 @@
 package org.ikigaidigital.adapter.in.web.dto;
 
-import org.ikigaidigital.application.port.in.TimeDepositPage;
+import org.ikigaidigital.application.model.TimeDepositPage;
 
 import java.util.List;
 

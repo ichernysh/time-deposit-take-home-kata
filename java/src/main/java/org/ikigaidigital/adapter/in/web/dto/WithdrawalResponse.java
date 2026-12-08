@@ -1,6 +1,6 @@
 package org.ikigaidigital.adapter.in.web.dto;
 
-import org.ikigaidigital.application.port.in.WithdrawalView;
+import org.ikigaidigital.application.model.WithdrawalView;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

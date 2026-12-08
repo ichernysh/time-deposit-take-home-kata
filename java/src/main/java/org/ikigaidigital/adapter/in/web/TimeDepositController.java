@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Min;
 import org.ikigaidigital.adapter.in.web.dto.DepositPageResponse;
 import org.ikigaidigital.application.port.in.RetrieveTimeDepositsUseCase;
 import org.ikigaidigital.application.port.in.UpdateBalancesUseCase;
-import org.ikigaidigital.application.port.out.BalanceUpdateInProgressException;
+import org.ikigaidigital.application.BalanceUpdateInProgressException;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -46,8 +46,11 @@ public class TimeDepositController {
     public ResponseEntity<Void> updateBalances(
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOfDate) {
-        LocalDate effectiveDate = asOfDate == null ? LocalDate.now() : asOfDate;
-        updateBalances.updateAllBalances(effectiveDate);
+        if (asOfDate == null) {
+            updateBalances.updateAllBalancesAsOfToday();
+        } else {
+            updateBalances.updateAllBalances(asOfDate);
+        }
         return ResponseEntity.noContent().build();
     }
 

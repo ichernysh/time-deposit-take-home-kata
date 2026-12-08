@@ -1,4 +1,4 @@
-package org.ikigaidigital.application.port.out;
+package org.ikigaidigital.application;
 
 public class BalanceUpdateInProgressException extends RuntimeException {
     public BalanceUpdateInProgressException(Throwable cause) {

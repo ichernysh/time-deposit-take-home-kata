@@ -1,6 +1,6 @@
 package org.ikigaidigital.application.port.out;
 
-import org.ikigaidigital.application.port.in.TimeDepositView;
+import org.ikigaidigital.application.model.TimeDepositView;
 
 import java.util.List;
 

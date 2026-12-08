@@ -20,6 +20,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -49,11 +50,13 @@ public class DatabaseSeeder implements ApplicationRunner {
     private final TimeDepositRepository timeDepositRepository;
     private final WithdrawalRepository withdrawalRepository;
     private final JdbcTemplate jdbcTemplate;
+    private final Clock clock;
     private final int targetDepositCount;
 
     public DatabaseSeeder(TimeDepositRepository timeDepositRepository,
                           WithdrawalRepository withdrawalRepository,
                           JdbcTemplate jdbcTemplate,
+                          Clock clock,
                           @Value("${app.seed.target-deposit-count}") int targetDepositCount) {
         if (targetDepositCount < SAMPLE_DEPOSIT_COUNT) {
             throw new IllegalArgumentException("Seed target must include all sample deposits");
@@ -61,6 +64,7 @@ public class DatabaseSeeder implements ApplicationRunner {
         this.timeDepositRepository = timeDepositRepository;
         this.withdrawalRepository = withdrawalRepository;
         this.jdbcTemplate = jdbcTemplate;
+        this.clock = clock;
         this.targetDepositCount = targetDepositCount;
     }
 
@@ -131,8 +135,8 @@ public class DatabaseSeeder implements ApplicationRunner {
         return SEEDED_PLAN_TYPES.get(planIndex);
     }
 
-    private static LocalDate openedDateFor(long id) {
-        return LocalDate.now().minusDays(Math.floorMod(id, OPENED_DATE_RANGE_DAYS));
+    private LocalDate openedDateFor(long id) {
+        return LocalDate.now(clock).minusDays(Math.floorMod(id, OPENED_DATE_RANGE_DAYS));
     }
 
     private void seedSampleWithdrawals() {
