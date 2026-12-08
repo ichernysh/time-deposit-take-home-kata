@@ -27,7 +27,6 @@ import java.util.List;
 @Profile("local")
 public class DatabaseSeeder implements ApplicationRunner {
     private static final Logger LOGGER = LoggerFactory.getLogger(DatabaseSeeder.class);
-    private static final String LOCAL_H2_URL_PREFIX = "jdbc:h2:";
     private static final int FIRST_DEPOSIT_ID = 1;
     private static final int SECOND_DEPOSIT_ID = 2;
     private static final int THIRD_DEPOSIT_ID = 3;
@@ -51,13 +50,11 @@ public class DatabaseSeeder implements ApplicationRunner {
     private final WithdrawalRepository withdrawalRepository;
     private final JdbcTemplate jdbcTemplate;
     private final int targetDepositCount;
-    private final String datasourceUrl;
 
     public DatabaseSeeder(TimeDepositRepository timeDepositRepository,
                           WithdrawalRepository withdrawalRepository,
                           JdbcTemplate jdbcTemplate,
-                          @Value("${app.seed.target-deposit-count}") int targetDepositCount,
-                          @Value("${spring.datasource.url}") String datasourceUrl) {
+                          @Value("${app.seed.target-deposit-count}") int targetDepositCount) {
         if (targetDepositCount < SAMPLE_DEPOSIT_COUNT) {
             throw new IllegalArgumentException("Seed target must include all sample deposits");
         }
@@ -65,12 +62,11 @@ public class DatabaseSeeder implements ApplicationRunner {
         this.withdrawalRepository = withdrawalRepository;
         this.jdbcTemplate = jdbcTemplate;
         this.targetDepositCount = targetDepositCount;
-        this.datasourceUrl = datasourceUrl;
     }
 
     @Override
     public void run(ApplicationArguments args) {
-        if (!datasourceUrl.startsWith(LOCAL_H2_URL_PREFIX)) {
+        if (DatabaseKind.of(jdbcTemplate.getDataSource()) != DatabaseKind.H2) {
             LOGGER.warn("Skipping the destructive local seeder: datasource is not a local H2 database.");
             return;
         }

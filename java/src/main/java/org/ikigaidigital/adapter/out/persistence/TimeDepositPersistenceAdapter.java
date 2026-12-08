@@ -21,6 +21,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
+import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
@@ -31,16 +32,17 @@ import java.util.stream.Collectors;
 public class TimeDepositPersistenceAdapter implements LoadTimeDepositsPort, BalanceUpdatePort {
     private static final int FIRST_PAGE = 0;
     private static final int BALANCE_SCALE = 2;
-    private static final String LOCK_TIMEOUT_HINT = "jakarta.persistence.lock.timeout";
 
     private final TimeDepositRepository timeDepositRepository;
     private final WithdrawalRepository withdrawalRepository;
     private final EntityManager entityManager;
+    private final DatabaseKind databaseKind;
     private final int lockTimeoutMillis;
 
     public TimeDepositPersistenceAdapter(TimeDepositRepository timeDepositRepository,
                                          WithdrawalRepository withdrawalRepository,
                                          EntityManager entityManager,
+                                         DataSource dataSource,
                                          @Value("${app.update.lock-timeout-ms}") int lockTimeoutMillis) {
         if (lockTimeoutMillis < 1) {
             throw new IllegalArgumentException("Lock timeout must be positive");
@@ -48,6 +50,7 @@ public class TimeDepositPersistenceAdapter implements LoadTimeDepositsPort, Bala
         this.timeDepositRepository = timeDepositRepository;
         this.withdrawalRepository = withdrawalRepository;
         this.entityManager = entityManager;
+        this.databaseKind = DatabaseKind.of(dataSource);
         this.lockTimeoutMillis = lockTimeoutMillis;
     }
 
@@ -64,9 +67,9 @@ public class TimeDepositPersistenceAdapter implements LoadTimeDepositsPort, Bala
     @Override
     public void lockBalanceUpdates() {
         try {
+            applyLockTimeout();
             timeDepositRepository.findFirstByOrderByIdAsc()
-                    .ifPresent(deposit -> entityManager.lock(deposit, LockModeType.PESSIMISTIC_WRITE,
-                            Map.of(LOCK_TIMEOUT_HINT, lockTimeoutMillis)));
+                    .ifPresent(deposit -> entityManager.lock(deposit, LockModeType.PESSIMISTIC_WRITE));
         } catch (PessimisticLockException | LockTimeoutException exception) {
             throw new BalanceUpdateInProgressException(exception);
         }
@@ -94,6 +97,18 @@ public class TimeDepositPersistenceAdapter implements LoadTimeDepositsPort, Bala
         }
         entityManager.flush();
         entityManager.clear();
+    }
+
+    // Hibernate ignores the JPA lock-timeout hint for H2 and PostgreSQL, so set the database timeout directly.
+    private void applyLockTimeout() {
+        String statement = switch (databaseKind) {
+            case POSTGRESQL -> "SET LOCAL lock_timeout = '" + lockTimeoutMillis + "ms'";
+            case H2 -> "SET LOCK_TIMEOUT " + lockTimeoutMillis;
+            case OTHER -> null;
+        };
+        if (statement != null) {
+            entityManager.createNativeQuery(statement).executeUpdate();
+        }
     }
 
     private Map<Integer, List<WithdrawalView>> loadWithdrawals(List<TimeDepositEntity> deposits) {
