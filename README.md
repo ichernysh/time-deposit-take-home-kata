@@ -150,8 +150,9 @@ cd java
 mvn spring-boot:run
 ```
 
-The app starts on port 8080 with a local file-backed H2 database under `java/data/`. Each local
-start resets that database and seeds it with sample deposits; see `ASSUMPTIONS.md`.
+The app starts on port 8080 with a local file-backed H2 database under `java/data/`. The first
+start seeds it with sample deposits; later starts keep existing data. Delete `java/data/` to start
+over. See `ASSUMPTIONS.md`.
 
 To use PostgreSQL instead, set `SPRING_PROFILES_ACTIVE=shared`, `DATABASE_URL`,
 `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`.

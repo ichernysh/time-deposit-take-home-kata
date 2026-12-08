@@ -48,7 +48,7 @@ class TimeDepositApiIntegrationTest {
             InterestPolicy.MINIMUM_ELIGIBLE_AGE_DAYS);
     private static final BigDecimal BATCH_TEST_INITIAL_BALANCE = new BigDecimal("1200.00");
     private static final BigDecimal BATCH_TEST_UPDATED_BALANCE = new BigDecimal("1201.00");
-    private static final BigDecimal SEEDED_SAMPLE_BALANCE = new BigDecimal("1000.00");
+    private static final BigDecimal MODIFIED_SAMPLE_BALANCE = new BigDecimal("9999.99");
     private static final BigDecimal FIRST_MONTH_UPDATED_BALANCE = new BigDecimal("1000.83");
     private static final BigDecimal SECOND_MONTH_UPDATED_BALANCE = new BigDecimal("1001.66");
     private static final int TEST_SEED_TARGET_DEPOSIT_COUNT = 1_005;
@@ -83,6 +83,8 @@ class TimeDepositApiIntegrationTest {
 
     @BeforeEach
     void resetToSeedData() {
+        withdrawalRepository.deleteAllInBatch();
+        timeDepositRepository.deleteAllInBatch();
         databaseSeeder.run(new DefaultApplicationArguments());
     }
 
@@ -92,19 +94,19 @@ class TimeDepositApiIntegrationTest {
     }
 
     @Test
-    void localSeederClearsExistingDataBeforeReseeding() {
+    void localSeederKeepsExistingData() {
         TimeDepositEntity firstDeposit = timeDepositRepository.findById(1).orElseThrow();
-        firstDeposit.setBalance(new BigDecimal("9999.99"));
+        firstDeposit.setBalance(MODIFIED_SAMPLE_BALANCE);
         timeDepositRepository.save(firstDeposit);
         timeDepositRepository.save(new TimeDepositEntity(
                 EXTRA_DEPOSIT_ID, "basic", BATCH_TEST_INITIAL_BALANCE, ELIGIBLE_OPENED_DATE, null));
 
         databaseSeeder.run(new DefaultApplicationArguments());
 
-        assertThat(timeDepositRepository.count()).isEqualTo(TEST_SEED_TARGET_DEPOSIT_COUNT);
-        assertThat(timeDepositRepository.findById(EXTRA_DEPOSIT_ID)).isEmpty();
+        assertThat(timeDepositRepository.count()).isEqualTo(TEST_SEED_TARGET_DEPOSIT_COUNT + 1);
+        assertThat(timeDepositRepository.findById(EXTRA_DEPOSIT_ID)).isPresent();
         assertThat(timeDepositRepository.findById(1).orElseThrow().getBalance())
-                .isEqualByComparingTo(SEEDED_SAMPLE_BALANCE);
+                .isEqualByComparingTo(MODIFIED_SAMPLE_BALANCE);
         assertThat(withdrawalRepository.count()).isEqualTo(SEEDED_WITHDRAWAL_COUNT);
     }
 

@@ -71,19 +71,16 @@ public class DatabaseSeeder implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         if (DatabaseKind.of(jdbcTemplate.getDataSource()) != DatabaseKind.H2) {
-            LOGGER.warn("Skipping the destructive local seeder: datasource is not a local H2 database.");
+            LOGGER.warn("Skipping the local seeder: datasource is not a local H2 database.");
             return;
         }
-        clearLocalDatabase();
+        if (timeDepositRepository.count() > 0) {
+            LOGGER.info("Local database already contains deposits; keeping existing data.");
+            return;
+        }
         seedSampleDeposits();
         seedGeneratedDeposits();
         seedSampleWithdrawals();
-    }
-
-    private void clearLocalDatabase() {
-        LOGGER.info("Clearing local deposits and withdrawals before seeding.");
-        withdrawalRepository.deleteAllInBatch();
-        timeDepositRepository.deleteAllInBatch();
     }
 
     private void seedSampleDeposits() {
