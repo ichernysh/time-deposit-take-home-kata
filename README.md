@@ -49,12 +49,15 @@ All rates are **annual**. The plan rules are:
 | anything else | — | never |
 
 - **Age** is the number of whole days between a deposit's `openedDate` and the as-of date.
-- Each call adds one month of interest to the balance: `balance × annualRate / 12`.
+- Each eligible monthly update adds one month of interest to the balance:
+  `balance × annualRate / 12`. The service allows one application per deposit per calendar month,
+  based on the request's as-of date.
 - The interest is **rounded to 2 decimal places with half-up rounding** — in the Java reference
   `new BigDecimal(interest).setScale(2, RoundingMode.HALF_UP)` — and then added to the balance.
 - No plan earns anything while **age ≤ 30 days**.
 - When a run calculates interest greater than zero for a deposit, the calculator **records the
-  as-of date in `lastInterestAppliedDate`**. It never reads that field back.
+  as-of date in `lastInterestAppliedDate`**. The service uses this date to skip the deposit if it
+  has already received interest in the same calendar month.
 - **Unknown `planType` values earn nothing.**
 
 The test files shipped with the starters are placeholders: they construct a deposit and assert
@@ -140,3 +143,35 @@ Assumptions belong only in `ASSUMPTIONS.md`.
 - Include `AI_USAGE.md` (see above).
 - Include tests that show your work did not change the existing calculator's results. Assert
   literal expected values; do not re-implement the calculation in the test code.
+
+## Java implementation
+
+The Java service uses Spring Boot, a file-backed H2 database, and Swagger UI. From the repository
+root, run:
+
+```sh
+cd java
+mvn spring-boot:run
+```
+
+Open [Swagger UI](http://localhost:8080/swagger-ui.html) to try the two API endpoints. Deposit
+retrieval uses an ID cursor and returns at most 500 deposits per request:
+
+```text
+GET http://localhost:8080/api/time-deposits?afterId=0&limit=100
+POST http://localhost:8080/api/time-deposits/update-balances?asOfDate=2024-02-15
+```
+
+Omit `asOfDate` to use today's date. Follow the returned `nextAfterId` to retrieve the next page;
+a null value means there are no more deposits. The local database is stored under `java/data/`.
+Balance updates use Spring Data JPA keyset queries to read eligible deposits in configurable
+20,000-row pages. Changed entities are persisted through Hibernate JDBC batching, configured at
+100 statements per batch; the application does not use handwritten native SQL for balance updates.
+A database lock is held for the transaction to prevent concurrent requests from applying interest
+at the same time.
+At every local startup, the local-profile seeder clears existing withdrawals and deposits, then
+fills the database to 1,000,000 deposits in 1,000-row batches. This resets local balances and data.
+For a shared database, set `SPRING_PROFILES_ACTIVE=shared` as well as
+`DATABASE_URL` and the standard `SPRING_DATASOURCE_USERNAME` /
+`SPRING_DATASOURCE_PASSWORD` environment variables; this disables the local seeder. Run the
+tests with `mvn clean test` from the `java/` directory.
